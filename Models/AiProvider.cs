@@ -4,5 +4,6 @@ public enum AiProvider
 {
     Gemini,
     OpenAI,
-    CustomOpenAICompatible
+    CustomOpenAICompatible,
+    OpenRouter
 }

@@ -168,54 +168,101 @@
                     BorderThickness="1"
                     CornerRadius="12"
                     Padding="20">
-                    <!-- New Code to Select Gemini Models -->
-                    <StackPanel Spacing="8">
+                    <StackPanel Spacing="12">
 
                         <TextBlock
-                            Text="Gemini Models"
-                            FontSize="16"
-                            FontWeight="Bold" />
+                            Text="02. AI Provider Configuration"
+                            FontSize="19"
+                            FontWeight="Bold"/>
 
-                        <Button
-                            Content="Refresh Available Models"
-                            Command="{Binding LoadGeminiModelsCommand}"
-                            HorizontalAlignment="Left" />
+                        <TextBlock Text="Provider"/>
 
                         <ComboBox
-                            ItemsSource="{Binding GeminiModels}"
-                            SelectedItem="{Binding SelectedGeminiModel}"
-                            PlaceholderText="Select a Gemini model"
-                            MinWidth="320">
+                            ItemsSource="{Binding Providers}"
+                            SelectedItem="{Binding SelectedProviderOption}">
 
                             <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="models:GeminiModelInfo">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock
-                                            Text="{Binding DisplayName}"
-                                            FontWeight="SemiBold" />
-
-                                        <TextBlock
-                                            Text="{Binding ModelId}"
-                                            FontSize="11"
-                                            Opacity="0.65" />
-                                    </StackPanel>
+                                <DataTemplate x:DataType="models:AiProviderOption">
+                                    <TextBlock Text="{Binding Name}"/>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
 
                         </ComboBox>
 
-                        <TextBlock
-                            Text="{Binding StatusMessage}"
-                            TextWrapping="Wrap" />
+                        <StackPanel
+                            Spacing="8"
+                            IsVisible="{Binding IsCatalogProvider}">
+
+                            <TextBlock Text="Available models"/>
+
+                            <Button
+                                Content="Refresh Available Models"
+                                Command="{Binding LoadModelsCommand}"
+                                IsEnabled="{Binding !IsLoadingModels}"
+                                HorizontalAlignment="Left"/>
+
+                            <ComboBox
+                                ItemsSource="{Binding AvailableModels}"
+                                SelectedItem="{Binding SelectedModel}"
+                                PlaceholderText="Load and select a model"
+                                MinWidth="320">
+
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:AiModelInfo">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock
+                                                Text="{Binding DisplayName}"
+                                                FontWeight="SemiBold"/>
+
+                                            <TextBlock
+                                                Text="{Binding ModelId}"
+                                                FontSize="11"
+                                                Opacity="0.65"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+
+                            </ComboBox>
+
+                            <TextBlock
+                                Text="{Binding ModelCatalogStatus}"
+                                TextWrapping="Wrap"/>
+
+                            <TextBlock
+                                Text="Create a Gemini key in Google AI Studio, or an OpenRouter key at openrouter.ai/keys. OpenRouter includes hosted Gemini models."
+                                TextWrapping="Wrap"
+                                FontSize="12"
+                                Opacity="0.75"/>
+
+                        </StackPanel>
+
+                        <StackPanel Spacing="6" IsVisible="{Binding !IsCatalogProvider}">
+                            <TextBlock Text="Model name"/>
+                            <TextBox
+                                Text="{Binding ModelName, Mode=TwoWay}"
+                                Watermark="Enter model name..."/>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6" IsVisible="{Binding IsCustomProvider}">
+                            <TextBlock Text="Custom API Base URL"/>
+                            <TextBox
+                                Text="{Binding CustomBaseUrl, Mode=TwoWay}"
+                                Watermark="https://your-provider.com/v1"/>
+                        </StackPanel>
+
+                        <TextBlock Text="API Key"/>
+
                         <TextBox
                             Text="{Binding ApiKey, Mode=TwoWay}"
                             PasswordChar="●"
-                            Watermark="Enter API key..."
+                            Watermark="Enter provider API key..."
                             MaxLength="500"/>
 
-                        <CheckBox
-                            Content="Save API keys securely on this computer"
-                            IsChecked="{Binding SaveKeysLocally}"/>
+                        <TextBlock
+                            Text="Save Settings stores this provider's API key in secure system storage, separately for each provider."
+                            TextWrapping="Wrap"
+                            FontSize="12"
+                            Opacity="0.75"/>
 
                         <Button
                             Content="Save Settings"
@@ -223,65 +270,6 @@
                             HorizontalAlignment="Left"/>
 
                     </StackPanel>
-                    <!-- End of code-->
-
-                    <!-- <StackPanel Spacing="14">
-
-                    <TextBlock
-                    Text="02. AI Provider Configuration"
-                    FontSize="19"
-                    FontWeight="Bold"/>
-
-                    <TextBlock Text="Provider"/>
-
-                    <ComboBox
-                    ItemsSource="{Binding Providers}"
-                    SelectedItem="{Binding SelectedProviderOption}">
-
-                    <ComboBox.ItemTemplate>
-                    <DataTemplate
-                    x:DataType="models:AiProviderOption">
-
-                    <TextBlock Text="{Binding Name}"/>
-
-                    </DataTemplate>
-                    </ComboBox.ItemTemplate>
-
-                    </ComboBox>
-
-                    <TextBlock Text="Model Name"/>
-
-                    <TextBox
-                    Text="{Binding ModelName, Mode=TwoWay}"
-                    Watermark="Enter model name..."/>
-
-                    <TextBlock
-                    Text="Custom API Base URL"
-                    IsVisible="{Binding SelectedProviderOption.Value,
-                    Converter={x:Static ObjectConverters.IsNotNull}}"/>
-
-                    <TextBox
-                    Text="{Binding CustomBaseUrl, Mode=TwoWay}"
-                    Watermark="https://your-provider.com/v1"/>
-
-                    <TextBlock Text="API Key"/>
-
-                    <TextBox
-                    Text="{Binding ApiKey, Mode=TwoWay}"
-                    PasswordChar="●"
-                    Watermark="Enter API key..."
-                    MaxLength="500"/>
-
-                    <CheckBox
-                    Content="Save API keys securely on this computer"
-                    IsChecked="{Binding SaveKeysLocally}"/>
-
-                    <Button
-                    Content="Save Settings"
-                    Command="{Binding SaveSettingsCommand}"
-                    HorizontalAlignment="Left"/>
-
-                    </StackPanel> -->
 
                 </Border>
 

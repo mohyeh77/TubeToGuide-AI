@@ -8,6 +8,9 @@ public sealed class AppSettings
     public string GeminiModel { get; set; } =
         "gemini-2.5-flash";
 
+    public string OpenRouterModel { get; set; } =
+        "google/gemini-2.5-flash";
+
     public string OpenAiModel { get; set; } =
         "gpt-4o";
 

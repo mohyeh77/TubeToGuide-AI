@@ -1,7 +1,122 @@
+using YouTubeStudyGuide.Models;
+
 namespace YouTubeStudyGuide.Services.AI;
 
 public static class StudyGuidePrompts
 {
+    public static string CreateSinglePassPrompt(TranscriptResult transcript)
+    {
+        ArgumentNullException.ThrowIfNull(transcript);
+
+        return CreateSinglePassPrompt(
+            transcript,
+            transcript.CleanText
+        );
+    }
+
+    public static string CreateSinglePassPrompt(
+        TranscriptResult transcript,
+        string transcriptText)
+    {
+        ArgumentNullException.ThrowIfNull(transcript);
+
+        return $"""
+        Create the final study guide directly from the complete transcript below.
+
+        VIDEO TITLE:
+        {transcript.VideoTitle}
+
+        ORIGINAL LANGUAGE:
+        {transcript.LanguageName}
+
+        TOTAL DURATION:
+        {transcript.Duration}
+
+        Follow the study-guide structure and quality requirements.
+        Preserve the transcript's important concepts and timestamps.
+        Do not add capture placeholders unless the exact timestamp appears
+        in the transcript.
+
+        COMPLETE TRANSCRIPT:
+
+        {transcriptText}
+        """;
+    }
+
+    public static string CreateSectionPrompt(
+        TranscriptResult transcript,
+        string transcriptSection,
+        int sectionNumber,
+        int sectionCount)
+    {
+        ArgumentNullException.ThrowIfNull(transcript);
+
+        return $"""
+        Analyze this transcript section.
+
+        Video title: {transcript.VideoTitle}
+
+        Transcript section: {sectionNumber} of {sectionCount}
+
+        Preserve all important concepts, explanations,
+        code examples, and timestamps.
+
+        Produce detailed structured educational notes.
+
+        Do not create a final study guide yet.
+
+        TRANSCRIPT:
+
+        {transcriptSection}
+        """;
+    }
+
+    public static string CreateSynthesisPrompt(
+        TranscriptResult transcript,
+        IReadOnlyList<string> notes)
+    {
+        ArgumentNullException.ThrowIfNull(transcript);
+        ArgumentNullException.ThrowIfNull(notes);
+
+        return $"""
+        Create the final comprehensive study guide.
+
+        VIDEO TITLE:
+        {transcript.VideoTitle}
+
+        ORIGINAL LANGUAGE:
+        {transcript.LanguageName}
+
+        TOTAL DURATION:
+        {transcript.Duration}
+
+        You previously received {notes.Count} transcript sections.
+
+        Below are the educational notes extracted from all sections.
+
+        Your task is to synthesize them into ONE coherent,
+        detailed, logically ordered study guide.
+
+        Remove unnecessary repetition while preserving
+        all important information.
+
+        Include a complete table of contents, explanations,
+        examples, analogies, code, Mermaid diagrams,
+        knowledge checks, answers, and glossary.
+
+        IMPORTANT:
+
+        Preserve original timestamps.
+        Never invent capture-frame timestamps.
+        Add capture placeholders only when supported
+        by the supplied timestamps.
+
+        STUDY GUIDE NOTES:
+
+        {string.Join("\n\n====================\n\n", notes)}
+        """;
+    }
+
     public const string SystemPrompt = """"
 You are an elite technical educator, university professor,
 technical writer, curriculum designer, and software architect.

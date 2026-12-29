@@ -6,7 +6,7 @@ secrets.json
 *.log
 *.mp4
 *.tmp
-
+*.xcsx
 
 # Ignore entire folders (always add a trailing slash)
 bin/

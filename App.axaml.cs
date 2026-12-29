@@ -81,6 +81,10 @@ public partial class App : Application
 
         services.AddSingleton<OpenAiStudyGuideService>();
 
+        services.AddSingleton<GeminiModelCatalogService>();
+
+        services.AddSingleton<OpenRouterModelCatalogService>();
+
         services.AddSingleton<AiStudyGuideGeneratorFactory>();
 
         // -----------------------------------------------------

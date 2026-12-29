@@ -48,9 +48,55 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
             );
         }
 
+        var singlePassPrompt =
+            StudyGuidePrompts.CreateSinglePassPrompt(transcript);
+
+        var singlePassBudget = AiTokenBudget.Create(
+            options,
+            StudyGuidePrompts.SystemPrompt,
+            singlePassPrompt
+        );
+
+        if (singlePassBudget.Fits)
+        {
+            progress?.Report(
+                "AI provider: Generating the guide directly from the transcript..."
+            );
+
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var singlePassGuide = await SendChatRequestAsync(
+                baseUrl,
+                singlePassPrompt,
+                options,
+                singlePassBudget.MaximumOutputTokens,
+                cancellationToken
+            );
+
+            progress?.Report(
+                $"AI provider: Single-pass generation completed in "
+                + $"{stopwatch.Elapsed.TotalSeconds:F0} seconds."
+            );
+
+            return singlePassGuide;
+        }
+
+        var sectionPromptTemplate = StudyGuidePrompts.CreateSectionPrompt(
+            transcript,
+            string.Empty,
+            1,
+            1
+        );
+
+        var chunkPlan = AiTokenBudget.CreateChunkPlan(
+            options,
+            StudyGuidePrompts.SystemPrompt,
+            sectionPromptTemplate
+        );
+
         var chunks = TranscriptChunker.Split(
             transcript.CleanText,
-            options.MaximumChunkCharacters
+            chunkPlan.MaximumChunkCharacters,
+            chunkPlan.MaximumChunkTokens
         );
 
         var notes = new List<string>();
@@ -64,33 +110,41 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
                 + $"{i + 1}/{chunks.Count}..."
             );
 
-            var prompt = $"""
-            Analyze this section of a video transcript.
+            var prompt = StudyGuidePrompts.CreateSectionPrompt(
+                transcript,
+                chunks[i],
+                i + 1,
+                chunks.Count
+            );
 
-            Video: {transcript.VideoTitle}
+            var budget = AiTokenBudget.Create(
+                options,
+                StudyGuidePrompts.SystemPrompt,
+                prompt
+            );
 
-            Section: {i + 1}/{chunks.Count}
+            if (!budget.Fits)
+            {
+                throw new InvalidOperationException(
+                    $"The selected model cannot fit transcript section "
+                    + $"{i + 1} within its context window."
+                );
+            }
 
-            Create detailed educational notes.
-
-            Preserve important technical concepts,
-            examples, code, and original timestamps.
-
-            Do not create the final guide yet.
-
-            TRANSCRIPT:
-
-            {chunks[i]}
-            """;
-
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             var result = await SendChatRequestAsync(
                 baseUrl,
                 prompt,
                 options,
+                budget.MaximumOutputTokens,
                 cancellationToken
             );
 
             notes.Add(result);
+            progress?.Report(
+                $"AI provider: Section {i + 1}/{chunks.Count} completed in "
+                + $"{stopwatch.Elapsed.TotalSeconds:F0} seconds."
+            );
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -99,51 +153,38 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
             "Synthesizing all transcript sections..."
         );
 
-        var finalPrompt = $"""
-        Produce one complete, comprehensive study guide
-        based on all the following educational notes.
+        var finalPrompt = StudyGuidePrompts.CreateSynthesisPrompt(
+            transcript,
+            notes
+        );
 
-        VIDEO:
-        {transcript.VideoTitle}
+        var synthesisBudget = AiTokenBudget.Create(
+            options,
+            StudyGuidePrompts.SystemPrompt,
+            finalPrompt
+        );
 
-        LANGUAGE:
-        {transcript.LanguageName}
+        if (!synthesisBudget.Fits)
+        {
+            throw new InvalidOperationException(
+                "The selected model cannot fit the combined section notes "
+                + "within its context window. Choose a model with a larger "
+                + "context window."
+            );
+        }
 
-        DURATION:
-        {transcript.Duration}
-
-        Integrate all sections into a logically organized
-        educational document.
-
-        Include:
-        - Table of contents.
-        - Learning objectives.
-        - Detailed explanations.
-        - Practical analogies.
-        - Complete code examples where appropriate.
-        - Mermaid diagrams.
-        - Valid screenshot placeholders.
-        - Common mistakes.
-        - Knowledge-check questions and answers.
-        - Glossary.
-
-        Never invent timestamps or claim unverified code
-        was executed.
-
-        NOTES:
-
-        {string.Join("\n\n----------------\n\n", notes)}
-        """;
-
+        var synthesisStopwatch = System.Diagnostics.Stopwatch.StartNew();
         var guide = await SendChatRequestAsync(
             baseUrl,
             finalPrompt,
             options,
+            synthesisBudget.MaximumOutputTokens,
             cancellationToken
         );
 
         progress?.Report(
-            "OpenAI-compatible study guide completed."
+            $"AI provider: Synthesis completed in "
+            + $"{synthesisStopwatch.Elapsed.TotalSeconds:F0} seconds."
         );
 
         return guide;
@@ -153,6 +194,7 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
         string baseUrl,
         string prompt,
         AiRequestOptions options,
+        int maximumOutputTokens,
         CancellationToken cancellationToken)
     {
         var endpoint = $"{baseUrl}/chat/completions";
@@ -178,7 +220,7 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
 
             temperature = options.Temperature,
 
-            max_tokens = options.MaximumOutputTokens,
+            max_tokens = maximumOutputTokens,
 
             stream = false
         };
@@ -198,13 +240,27 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
 
             request.Content = JsonContent.Create(payload);
 
+            HttpResponseMessage response;
             try
             {
-                using var response = await _httpClient.SendAsync(
+                response = await _httpClient.SendAsync(
                     request,
                     cancellationToken
                 );
+            }
+            catch (HttpRequestException) when (attempt < 3)
+            {
+                await Task.Delay(
+                    TimeSpan.FromSeconds(
+                        Math.Pow(2, attempt + 1)
+                    ),
+                    cancellationToken
+                );
+                continue;
+            }
 
+            using (response)
+            {
                 var json = await response.Content.ReadAsStringAsync(
                     cancellationToken
                 );
@@ -227,8 +283,7 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
                     return content;
                 }
 
-                if (!IsTransient(response.StatusCode) ||
-                    attempt == 3)
+                if (!IsTransient(response.StatusCode) || attempt == 3)
                 {
                     throw new HttpRequestException(
                         $"AI API error ({(int)response.StatusCode}): "
@@ -237,15 +292,6 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
                         response.StatusCode
                     );
                 }
-            }
-            catch (HttpRequestException) when (attempt < 3)
-            {
-                await Task.Delay(
-                    TimeSpan.FromSeconds(
-                        Math.Pow(2, attempt + 1)
-                    ),
-                    cancellationToken
-                );
             }
 
             await Task.Delay(
@@ -276,7 +322,7 @@ public sealed class OpenAiStudyGuideService : IAiStudyGuideGenerator
                 ?.GetValue<string>()
                 ?? json;
         }
-        catch
+        catch (System.Text.Json.JsonException)
         {
             return json;
         }
