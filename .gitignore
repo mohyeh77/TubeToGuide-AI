@@ -1,0 +1,15 @@
+# Ignore specific files (Like API Keys or local settings)
+appsettings.Development.json
+secrets.json
+
+# Ignore all files with a specific extension
+*.log
+*.mp4
+*.tmp
+
+
+# Ignore entire folders (always add a trailing slash)
+bin/
+obj/
+.vs/
+assets/
