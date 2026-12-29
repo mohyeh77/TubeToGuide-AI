@@ -1,0 +1,507 @@
+<Window
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:YouTubeStudyGuide.ViewModels"
+    xmlns:models="using:YouTubeStudyGuide.Models"
+    x:Class="YouTubeStudyGuide.Views.MainWindow"
+    x:DataType="vm:MainWindowViewModel"
+    Title="YouTube Study Guide Generator"
+    Width="1180"
+    Height="900"
+    MinWidth="850"
+    MinHeight="700"
+    WindowStartupLocation="CenterScreen">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- HEADER -->
+
+        <Border
+            Grid.Row="0"
+            Background="#172554"
+            Padding="22">
+
+            <Grid ColumnDefinitions="*,Auto">
+
+                <StackPanel Spacing="5">
+
+                    <TextBlock
+                        Text="YouTube Study Guide"
+                        FontSize="25"
+                        FontWeight="Bold"
+                        Foreground="White"/>
+
+                    <TextBlock
+                        Text="AI-powered educational document generator"
+                        FontSize="13"
+                        Foreground="#BFDBFE"/>
+
+                </StackPanel>
+
+                <Border
+                    Grid.Column="1"
+                    Background="#2563EB"
+                    CornerRadius="8"
+                    Padding="12,8"
+                    VerticalAlignment="Center">
+
+                    <TextBlock
+                        Text=".NET 11"
+                        Foreground="White"
+                        FontWeight="Bold"/>
+
+                </Border>
+
+            </Grid>
+
+        </Border>
+
+        <!-- MAIN CONTENT -->
+
+        <ScrollViewer Grid.Row="1">
+
+            <StackPanel
+                Margin="24"
+                Spacing="20">
+
+                <!-- VIDEO INPUT -->
+
+                <Border
+                    Background="{DynamicResource ThemeControlLowBrush}"
+                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="20">
+
+                    <StackPanel Spacing="14">
+
+                        <TextBlock
+                            Text="01. YouTube Video"
+                            FontSize="19"
+                            FontWeight="Bold"/>
+
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+
+                            <TextBox
+                                Grid.Column="0"
+                                Watermark="Paste YouTube video URL..."
+                                Text="{Binding VideoUrl, Mode=TwoWay}"
+                                VerticalContentAlignment="Center"/>
+
+                            <Button
+                                Grid.Column="1"
+                                Content="Fetch Info"
+                                Command="{Binding FetchInfoCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                Padding="22,10"/>
+
+                        </Grid>
+
+                        <!-- VIDEO INFORMATION -->
+
+                        <Grid
+                            ColumnDefinitions="180,*"
+                            ColumnSpacing="18"
+                            IsVisible="{Binding HasVideoInfo}">
+
+                            <Border
+                                Width="180"
+                                Height="105"
+                                CornerRadius="8"
+                                ClipToBounds="True">
+
+                                <Image
+                                    Source="{Binding Thumbnail}"
+                                    Stretch="UniformToFill"/>
+
+                            </Border>
+
+                            <StackPanel
+                                Grid.Column="1"
+                                Spacing="6">
+
+                                <TextBlock
+                                    Text="{Binding VideoTitle}"
+                                    FontSize="17"
+                                    FontWeight="Bold"
+                                    TextWrapping="Wrap"/>
+
+                                <TextBlock
+                                    Text="{Binding VideoAuthor}"
+                                    Foreground="{DynamicResource ThemeForegroundLowBrush}"/>
+
+                                <TextBlock
+                                    Text="{Binding VideoDuration}"
+                                    Foreground="{DynamicResource ThemeForegroundLowBrush}"/>
+
+                                <ComboBox
+                                    ItemsSource="{Binding CaptionLanguages}"
+                                    SelectedItem="{Binding SelectedCaptionLanguage}"
+                                    PlaceholderText="Select caption language">
+
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate
+                                            x:DataType="models:CaptionLanguage">
+
+                                            <TextBlock
+                                                Text="{Binding DisplayName}"/>
+
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+
+                                </ComboBox>
+
+                            </StackPanel>
+
+                        </Grid>
+
+                    </StackPanel>
+
+                </Border>
+
+                <!-- AI PROVIDER -->
+
+                <Border
+                    Background="{DynamicResource ThemeControlLowBrush}"
+                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="20">
+                    <!-- New Code to Select Gemini Models -->
+                    <StackPanel Spacing="8">
+
+                        <TextBlock
+                            Text="Gemini Models"
+                            FontSize="16"
+                            FontWeight="Bold" />
+
+                        <Button
+                            Content="Refresh Available Models"
+                            Command="{Binding LoadGeminiModelsCommand}"
+                            HorizontalAlignment="Left" />
+
+                        <ComboBox
+                            ItemsSource="{Binding GeminiModels}"
+                            SelectedItem="{Binding SelectedGeminiModel}"
+                            PlaceholderText="Select a Gemini model"
+                            MinWidth="320">
+
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:GeminiModelInfo">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock
+                                            Text="{Binding DisplayName}"
+                                            FontWeight="SemiBold" />
+
+                                        <TextBlock
+                                            Text="{Binding ModelId}"
+                                            FontSize="11"
+                                            Opacity="0.65" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+
+                        </ComboBox>
+
+                        <TextBlock
+                            Text="{Binding StatusMessage}"
+                            TextWrapping="Wrap" />
+                        <TextBox
+                            Text="{Binding ApiKey, Mode=TwoWay}"
+                            PasswordChar="●"
+                            Watermark="Enter API key..."
+                            MaxLength="500"/>
+
+                        <CheckBox
+                            Content="Save API keys securely on this computer"
+                            IsChecked="{Binding SaveKeysLocally}"/>
+
+                        <Button
+                            Content="Save Settings"
+                            Command="{Binding SaveSettingsCommand}"
+                            HorizontalAlignment="Left"/>
+
+                    </StackPanel>
+                    <!-- End of code-->
+
+                    <!-- <StackPanel Spacing="14">
+
+                    <TextBlock
+                    Text="02. AI Provider Configuration"
+                    FontSize="19"
+                    FontWeight="Bold"/>
+
+                    <TextBlock Text="Provider"/>
+
+                    <ComboBox
+                    ItemsSource="{Binding Providers}"
+                    SelectedItem="{Binding SelectedProviderOption}">
+
+                    <ComboBox.ItemTemplate>
+                    <DataTemplate
+                    x:DataType="models:AiProviderOption">
+
+                    <TextBlock Text="{Binding Name}"/>
+
+                    </DataTemplate>
+                    </ComboBox.ItemTemplate>
+
+                    </ComboBox>
+
+                    <TextBlock Text="Model Name"/>
+
+                    <TextBox
+                    Text="{Binding ModelName, Mode=TwoWay}"
+                    Watermark="Enter model name..."/>
+
+                    <TextBlock
+                    Text="Custom API Base URL"
+                    IsVisible="{Binding SelectedProviderOption.Value,
+                    Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+                    <TextBox
+                    Text="{Binding CustomBaseUrl, Mode=TwoWay}"
+                    Watermark="https://your-provider.com/v1"/>
+
+                    <TextBlock Text="API Key"/>
+
+                    <TextBox
+                    Text="{Binding ApiKey, Mode=TwoWay}"
+                    PasswordChar="●"
+                    Watermark="Enter API key..."
+                    MaxLength="500"/>
+
+                    <CheckBox
+                    Content="Save API keys securely on this computer"
+                    IsChecked="{Binding SaveKeysLocally}"/>
+
+                    <Button
+                    Content="Save Settings"
+                    Command="{Binding SaveSettingsCommand}"
+                    HorizontalAlignment="Left"/>
+
+                    </StackPanel> -->
+
+                </Border>
+
+                <!-- WORKFLOW OPTIONS -->
+
+                <Border
+                    Background="{DynamicResource ThemeControlLowBrush}"
+                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="20">
+
+                    <StackPanel Spacing="14">
+
+                        <TextBlock
+                            Text="03. Workflow Options"
+                            FontSize="19"
+                            FontWeight="Bold"/>
+
+                        <CheckBox
+                            Content="Export Cleaned Transcript (.txt) — NotebookLM"
+                            IsChecked="{Binding ExportCleanedTranscript}"/>
+
+                        <CheckBox
+                            Content="Generate Full AI Study Guide (.md and .html)"
+                            IsChecked="{Binding GenerateStudyGuide}"/>
+
+                        <CheckBox
+                            Content="Capture Video Screenshots at Key Timestamps"
+                            IsChecked="{Binding CaptureScreenshots}"/>
+                        <CheckBox
+                            Content="Keep downloaded video in output folder"
+                            IsChecked="{Binding KeepDownloadedVideo}"/>
+
+                        <Grid
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="12">
+
+                            <StackPanel Spacing="5">
+
+                                <TextBlock Text="Timestamp interval (seconds)"/>
+
+                                <NumericUpDown
+                                    Minimum="15"
+                                    Maximum="300"
+                                    Value="{Binding TimestampIntervalSeconds}"/>
+
+                            </StackPanel>
+
+                            <StackPanel
+                                Grid.Column="1"
+                                Spacing="5">
+
+                                <TextBlock Text="Maximum screenshots"/>
+
+                                <NumericUpDown
+                                    Minimum="1"
+                                    Maximum="100"
+                                    Value="{Binding MaximumFrames}"/>
+
+                            </StackPanel>
+
+                        </Grid>
+
+                        <TextBlock Text="Output Directory"/>
+
+                        <TextBox
+                            Text="{Binding OutputDirectory, Mode=TwoWay}"
+                            Watermark="Output folder..."/>
+
+                    </StackPanel>
+
+                </Border>
+
+                <!-- EXECUTION -->
+
+                <Border
+                    Background="{DynamicResource ThemeControlLowBrush}"
+                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="20">
+
+                    <StackPanel Spacing="14">
+
+                        <TextBlock
+                            Text="04. Execution"
+                            FontSize="19"
+                            FontWeight="Bold"/>
+
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+
+                            <TextBlock
+                                Text="{Binding StatusMessage}"
+                                VerticalAlignment="Center"
+                                TextWrapping="Wrap"/>
+
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="{Binding ProgressValue,
+                                StringFormat='{}{0:0}%'}"
+                                FontWeight="Bold"/>
+
+                        </Grid>
+
+                        <ProgressBar
+                            Minimum="0"
+                            Maximum="100"
+                            Value="{Binding ProgressValue}"
+                            Height="12"/>
+
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+
+                            <Button
+                                Content="Generate Study Guide"
+                                Command="{Binding RunCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                Background="#2563EB"
+                                Foreground="White"
+                                Padding="20,12"/>
+
+                            <Button
+                                Grid.Column="1"
+                                Content="Cancel"
+                                Command="{Binding CancelCommand}"
+                                IsEnabled="{Binding IsBusy}"
+                                Padding="20,12"/>
+
+                        </Grid>
+
+                        <TextBlock
+                            Text="Execution Log"
+                            FontWeight="Bold"/>
+
+                        <Border
+                            Background="#0F172A"
+                            CornerRadius="8"
+                            Padding="12">
+
+                            <ScrollViewer
+                                MaxHeight="200"
+                                VerticalScrollBarVisibility="Auto">
+
+                                <TextBox
+                                    Text="{Binding StatusLog}"
+                                    IsReadOnly="True"
+                                    AcceptsReturn="True"
+                                    TextWrapping="Wrap"
+                                    Background="Transparent"
+                                    Foreground="#A7F3D0"
+                                    BorderThickness="0"
+                                    FontFamily="Consolas"
+                                    FontSize="12"/>
+
+                            </ScrollViewer>
+
+                        </Border>
+
+                    </StackPanel>
+
+                </Border>
+
+                <!-- OUTPUT -->
+
+                <Border
+                    Background="{DynamicResource ThemeControlLowBrush}"
+                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="20"
+                    IsVisible="{Binding HasOutput}">
+
+                    <StackPanel Spacing="14">
+
+                        <TextBlock
+                            Text="05. Completed"
+                            FontSize="19"
+                            FontWeight="Bold"/>
+
+                        <TextBlock
+                            Text="{Binding ResultMessage}"
+                            Foreground="#16A34A"
+                            FontWeight="Bold"/>
+
+                        <WrapPanel ItemSpacing="10"
+                                   LineSpacing="10">
+
+                            <Button
+                                Content="Open Output Folder"
+                                Command="{Binding OpenOutputFolderCommand}"/>
+
+                            <Button
+                                Content="Open HTML Guide"
+                                Command="{Binding OpenHtmlGuideCommand}"/>
+
+                            <Button
+                                Content="Copy Clean Transcript"
+                                Command="{Binding CopyTranscriptCommand}"/>
+
+                        </WrapPanel>
+
+                    </StackPanel>
+
+                </Border>
+
+                <!-- FOOTER -->
+
+                <TextBlock
+                    Text="YouTube Study Guide Generator | Built with C# and Avalonia UI"
+                    HorizontalAlignment="Center"
+                    Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                    FontSize="11"
+                    Margin="0,10"/>
+
+            </StackPanel>
+
+        </ScrollViewer>
+
+    </Grid>
+
+</Window>
