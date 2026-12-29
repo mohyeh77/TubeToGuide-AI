@@ -26,6 +26,8 @@ public sealed class AiStudyGuideGeneratorFactory
 
             AiProvider.CustomOpenAICompatible => _openAi,
 
+            AiProvider.OpenRouter => _openAi,
+
             _ => throw new NotSupportedException(
                 $"Provider '{provider}' is not supported.")
         };

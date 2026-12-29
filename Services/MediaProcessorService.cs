@@ -46,9 +46,10 @@ public sealed class MediaProcessorService
         int maximumFrames = 300000,
         IProgress<string>? progress = null,
         bool keepDownloadedVideo = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool captureFrames = true)
     {
-        if (string.IsNullOrWhiteSpace(markdown))
+        if (string.IsNullOrWhiteSpace(markdown) && !keepDownloadedVideo)
             throw new ArgumentException(
                 "Markdown content cannot be empty.",
                 nameof(markdown)
@@ -59,18 +60,23 @@ public sealed class MediaProcessorService
                 nameof(maximumFrames)
             );
 
-        var matches = FramePlaceholderRegex.Matches(markdown)
+        var matches = captureFrames
+            ? FramePlaceholderRegex.Matches(markdown)
             .Cast<Match>()
-            .Take(maximumFrames)
-            .ToList();
+            .ToList()
+            : [];
 
-        if (matches.Count == 0)
+        if (matches.Count == 0 && !keepDownloadedVideo)
             return markdown;
 
         var captures = new List<FrameCapture>();
+        var capturesByPlaceholder = new Dictionary<int, FrameCapture>();
 
         foreach (var match in matches)
         {
+            if (captures.Count >= maximumFrames)
+                break;
+
             cancellationToken.ThrowIfCancellationRequested();
 
             var timestampText = match.Groups["timestamp"].Value;
@@ -88,14 +94,17 @@ public sealed class MediaProcessorService
                 continue;
             }
 
-            captures.Add(new FrameCapture
+            var capture = new FrameCapture
             {
                 Timestamp = timestamp,
                 Description = description
-            });
+            };
+
+            captures.Add(capture);
+            capturesByPlaceholder.Add(match.Index, capture);
         }
 
-        if (captures.Count == 0)
+        if (captures.Count == 0 && !keepDownloadedVideo)
             return markdown;
 
         var workDirectory = Path.Combine(
@@ -105,17 +114,15 @@ public sealed class MediaProcessorService
 
         Directory.CreateDirectory(workDirectory);
 
-        // var temporaryVideoPath = Path.Combine(
-        //     workDirectory,
-        //     "source_video.mp4"
-        // );
+        if (captures.Count > 0)
+        {
+            var assetsDirectory = Path.Combine(
+                outputDirectory,
+                "assets"
+            );
 
-        var assetsDirectory = Path.Combine(
-            outputDirectory,
-            "assets"
-        );
-
-        Directory.CreateDirectory(assetsDirectory);
+            Directory.CreateDirectory(assetsDirectory);
+        }
 
         try
         {
@@ -132,13 +139,18 @@ public sealed class MediaProcessorService
                     cancellationToken
                 );
 
-            var audioStream = streamManifest
-                .GetAudioStreams()
-                .GetWithHighestBitrate();
+            var audioStreams = streamManifest.GetAudioStreams();
+            var audioStream = audioStreams
+                .Where(audio =>
+                    audio.AudioLanguage is null ||
+                    audio.AudioLanguage.Value.Code.StartsWith(
+                        "en",
+                        StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(audio => audio.Bitrate)
+                .FirstOrDefault()
+                ?? audioStreams.GetWithHighestBitrate();
 
             var videoStream = streamManifest
-                //.GetMuxedStreams(v)
-                //.GetVideoStreams()
                 .GetVideoOnlyStreams()
                 .GetWithHighestVideoQuality();
 
@@ -158,7 +170,7 @@ public sealed class MediaProcessorService
             
             await _youtube.Videos.DownloadAsync(
                 streamInfo,
-                new ConversionRequestBuilder(videoFileName)
+                new ConversionRequestBuilder(temporaryVideoPath)
                     .SetPreset(ConversionPreset.UltraFast)
                     .Build(),
                 null,
@@ -175,8 +187,14 @@ public sealed class MediaProcessorService
 
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (!File.Exists(temporaryVideoPath) ||
+                new FileInfo(temporaryVideoPath).Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "The downloaded video was not created or is empty."
+                );
+            }
 
-            // here 
             if (keepDownloadedVideo)
             {
                 progress?.Report(
@@ -200,17 +218,45 @@ public sealed class MediaProcessorService
             // FRAME EXTRACTION
             // -------------------------------------------------
 
+            var videoDuration = TimeSpan.Zero;
+            if (captures.Count > 0)
+            {
+                videoDuration =
+                    (await FFProbe.AnalyseAsync(temporaryVideoPath)).Duration;
+
+                if (videoDuration <= TimeSpan.Zero)
+                {
+                    throw new InvalidOperationException(
+                        "FFprobe could not determine the downloaded video's duration."
+                    );
+                }
+            }
+
             for (int i = 0; i < captures.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var capture = captures[i];
+                if (capture.Timestamp >= videoDuration)
+                {
+                    progress?.Report(
+                        $"Skipping frame at {capture.Timestamp}; "
+                        + "the timestamp is outside the downloaded video."
+                    );
+                    continue;
+                }
+
+                var timestampLabel =
+                    $"{(int)capture.Timestamp.TotalHours:D2}_"
+                    + $"{capture.Timestamp.Minutes:D2}_"
+                    + $"{capture.Timestamp.Seconds:D2}";
 
                 var fileName =
-                    $"frame_{capture.Timestamp:hh\\_mm\\_ss}.jpg";
+                    $"frame_{timestampLabel}_{i + 1:D3}.jpg";
 
                 var outputPath = Path.Combine(
-                    assetsDirectory,
+                    outputDirectory,
+                    "assets",
                     fileName
                 );
 
@@ -238,16 +284,14 @@ public sealed class MediaProcessorService
             // REPLACE MARKDOWN PLACEHOLDERS
             // -------------------------------------------------
 
-            var captureIndex = 0;
-
             var enrichedMarkdown = FramePlaceholderRegex.Replace(
                 markdown,
                 match =>
                 {
-                    if (captureIndex >= captures.Count)
+                    if (!capturesByPlaceholder.TryGetValue(
+                            match.Index,
+                            out var capture))
                         return match.Value;
-
-                    var capture = captures[captureIndex++];
 
                     if (!capture.IsCaptured)
                         return match.Value;
@@ -309,7 +353,7 @@ public sealed class MediaProcessorService
                         .WithFrameOutputCount(1)
                         .ForceFormat("image2")
                 )
-                .ProcessAsynchronously(cancellationToken.IsCancellationRequested, null);
+                .ProcessAsynchronously(true, null);
 
             cancellationToken.ThrowIfCancellationRequested();
 

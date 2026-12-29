@@ -46,15 +46,26 @@ public partial class MainWindowViewModel : ObservableObject
 
     private string? _transcriptPath;
 
-    private readonly GeminiModelCatalogService _geminiCatalog = new();
+    private readonly GeminiModelCatalogService _geminiCatalog;
 
-    public ObservableCollection<GeminiModelInfo> GeminiModels { get; } = new();
-
-    [ObservableProperty]
-    private GeminiModelInfo? selectedGeminiModel;
+    private readonly OpenRouterModelCatalogService _openRouterCatalog;
 
     [ObservableProperty]
-    private bool isLoadingGeminiModels;
+    private AiModelInfo? selectedModel;
+
+    [ObservableProperty]
+    private bool isLoadingModels;
+
+    [ObservableProperty]
+    private string modelCatalogStatus = string.Empty;
+
+    [ObservableProperty]
+    private bool isCatalogProvider;
+
+    [ObservableProperty]
+    private bool isCustomProvider;
+
+    public ObservableCollection<AiModelInfo> AvailableModels { get; } = new();
 
     public ObservableCollection<AiProviderOption> Providers { get; } =
     [
@@ -72,6 +83,11 @@ public partial class MainWindowViewModel : ObservableObject
         {
             Value = AiProvider.CustomOpenAICompatible,
             Name = "Custom / Groq / Ollama"
+        },
+        new()
+        {
+            Value = AiProvider.OpenRouter,
+            Name = "OpenRouter"
         }
     ];
 
@@ -224,7 +240,9 @@ public partial class MainWindowViewModel : ObservableObject
         SettingsService settingsService,
         ISecretStore secretStore,
         AiStudyGuideGeneratorFactory aiFactory,
-        HttpClient httpClient)
+        HttpClient httpClient,
+        GeminiModelCatalogService geminiCatalog,
+        OpenRouterModelCatalogService openRouterCatalog)
     {
         _transcriptService = transcriptService;
 
@@ -239,6 +257,10 @@ public partial class MainWindowViewModel : ObservableObject
         _aiFactory = aiFactory;
 
         _httpClient = httpClient;
+
+        _geminiCatalog = geminiCatalog;
+
+        _openRouterCatalog = openRouterCatalog;
 
         SelectedProviderOption = Providers[0];
     }
@@ -263,12 +285,19 @@ public partial class MainWindowViewModel : ObservableObject
 
                 AiProvider.OpenAI => settings.OpenAiModel,
 
+                AiProvider.OpenRouter => settings.OpenRouterModel,
+
                 _ => settings.CustomModel
             };
 
+            IsCatalogProvider =
+                settings.SelectedProvider is AiProvider.Gemini or AiProvider.OpenRouter;
+            IsCustomProvider =
+                settings.SelectedProvider == AiProvider.CustomOpenAICompatible;
+
             CustomBaseUrl = settings.CustomBaseUrl;
 
-            SaveKeysLocally = settings.SaveKeysLocally;
+            SaveKeysLocally = true;
 
             OutputDirectory = string.IsNullOrWhiteSpace(
                 settings.LastOutputDirectory)
@@ -414,7 +443,9 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (!ExportCleanedTranscript && !GenerateStudyGuide)
+        if (!ExportCleanedTranscript &&
+            !GenerateStudyGuide &&
+            !KeepDownloadedVideo)
         {
             StatusMessage =
                 "Select at least one export operation.";
@@ -422,7 +453,8 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (SelectedCaptionLanguage is null)
+        if ((ExportCleanedTranscript || GenerateStudyGuide) &&
+            SelectedCaptionLanguage is null)
         {
             StatusMessage =
                 "This video has no usable caption language.";
@@ -431,9 +463,12 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         if (GenerateStudyGuide &&
-            string.IsNullOrWhiteSpace(ModelName))
+            (string.IsNullOrWhiteSpace(ModelName) ||
+             (IsCatalogProvider && SelectedModel is null)))
         {
-            StatusMessage = "Model name is required.";
+            StatusMessage = IsCatalogProvider
+                ? "Load and select a model before generating the study guide."
+                : "Model name is required.";
             return;
         }
 
@@ -464,48 +499,51 @@ public partial class MainWindowViewModel : ObservableObject
 
             Directory.CreateDirectory(OutputDirectory);
 
-            // -------------------------------------------------
-            // STEP 1: TRANSCRIPT EXTRACTION
-            // -------------------------------------------------
-
-            ReportProgress(10);
-
-            AppendLog("STEP 1: Extracting captions...");
-
-            _transcript =
-                await _transcriptService.GetTranscriptAsync(
-                    _videoInfo,
-                    SelectedCaptionLanguage,
-                    TimestampIntervalSeconds,
-                    cancellationToken
-                );
-
-            AppendLog(
-                $"Transcript extracted: {_transcript.WordCount} words."
-            );
-
-            // -------------------------------------------------
-            // STEP 2: TRANSCRIPT EXPORT
-            // -------------------------------------------------
-
-            if (ExportCleanedTranscript)
+            if (ExportCleanedTranscript || GenerateStudyGuide)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                // -------------------------------------------------
+                // STEP 1: TRANSCRIPT EXTRACTION
+                // -------------------------------------------------
 
-                ReportProgress(25);
+                ReportProgress(10);
 
-                AppendLog("STEP 2: Exporting clean transcript...");
+                AppendLog("STEP 1: Extracting captions...");
 
-                _transcriptPath =
-                    await _transcriptService.ExportTranscriptAsync(
-                        _transcript,
-                        OutputDirectory,
+                _transcript =
+                    await _transcriptService.GetTranscriptAsync(
+                        _videoInfo,
+                        SelectedCaptionLanguage!,
+                        TimestampIntervalSeconds,
                         cancellationToken
                     );
 
                 AppendLog(
-                    $"Transcript saved: {_transcriptPath}"
+                    $"Transcript extracted: {_transcript.WordCount} words."
                 );
+
+                // -------------------------------------------------
+                // STEP 2: TRANSCRIPT EXPORT
+                // -------------------------------------------------
+
+                if (ExportCleanedTranscript)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    ReportProgress(25);
+
+                    AppendLog("STEP 2: Exporting clean transcript...");
+
+                    _transcriptPath =
+                        await _transcriptService.ExportTranscriptAsync(
+                            _transcript,
+                            OutputDirectory,
+                            cancellationToken
+                        );
+
+                    AppendLog(
+                        $"Transcript saved: {_transcriptPath}"
+                    );
+                }
             }
 
             // -------------------------------------------------
@@ -571,6 +609,9 @@ public partial class MainWindowViewModel : ObservableObject
                         AiProvider.OpenAI =>
                             "https://api.openai.com/v1",
 
+                        AiProvider.OpenRouter =>
+                            "https://openrouter.ai/api/v1",
+
                         _ => CustomBaseUrl.Trim()
                     },
 
@@ -578,27 +619,14 @@ public partial class MainWindowViewModel : ObservableObject
 
                     MaximumOutputTokens = 12000,
 
+                    InputTokenLimit = SelectedModel?.InputTokenLimit ?? 0,
+
+                    OutputTokenLimit = SelectedModel?.OutputTokenLimit ?? 0,
+
                     Temperature = 0.3
                 };
-                // Instead of using a hardcoded model name, use:
-                if (SelectedGeminiModel is not null && provider == AiProvider.Gemini)
-                {
-                    options.Model = SelectedGeminiModel.ModelId;
-                }
-                else
-                {
-                    StatusMessage = "Please select a Gemini model.";
-                    return;
-                }
-                string modeLId = SelectedGeminiModel?.ModelId ?? "gemini-3.8-flash";
-
-                // options = new AiRequestOptions
-                // {
-
-                //     Model = modeLId,
-                //     Provider = provider,
-
-                // };
+                if (IsCatalogProvider)
+                    options.Model = SelectedModel!.ModelId;
 
                 var generator = _aiFactory.Create(provider);
 
@@ -611,7 +639,7 @@ public partial class MainWindowViewModel : ObservableObject
                 );
 
                 var guide = await generator.GenerateStudyGuideAsync(
-                    _transcript,
+                    _transcript!,
                     options,
                     progress,
                     cancellationToken
@@ -630,12 +658,14 @@ public partial class MainWindowViewModel : ObservableObject
 
                 Directory.CreateDirectory(videoDirectory);
 
-                if (CaptureScreenshots)
+                if (CaptureScreenshots || KeepDownloadedVideo)
                 {
                     ReportProgress(75);
 
                     AppendLog(
-                        "STEP 4: Extracting video screenshots..."
+                        CaptureScreenshots
+                            ? "STEP 4: Downloading video and extracting screenshots..."
+                            : "STEP 4: Downloading video..."
                     );
 
                     guide = await _mediaProcessor.ProcessFramesAsync(
@@ -645,7 +675,8 @@ public partial class MainWindowViewModel : ObservableObject
                         MaximumFrames,
                         progress,
                         keepDownloadedVideo: KeepDownloadedVideo,
-                        cancellationToken
+                        cancellationToken,
+                        captureFrames: CaptureScreenshots
                     );
                 }
 
@@ -690,16 +721,48 @@ public partial class MainWindowViewModel : ObservableObject
             }
             else
             {
+                if (KeepDownloadedVideo)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    AppendLog("Downloading video for retention...");
+
+                    var videoDirectory = Path.Combine(
+                        OutputDirectory,
+                        FileNameHelper.Sanitize(_videoInfo.Title)
+                    );
+                    Directory.CreateDirectory(videoDirectory);
+
+                    await _mediaProcessor.ProcessFramesAsync(
+                        string.Empty,
+                        _videoInfo.Id,
+                        videoDirectory,
+                        MaximumFrames,
+                        keepDownloadedVideo: true,
+                        cancellationToken: cancellationToken,
+                        captureFrames: false
+                    );
+                }
+
                 ReportProgress(100);
 
-                ResultMessage =
-                    "Transcript successfully exported.";
+                ResultMessage = (ExportCleanedTranscript, KeepDownloadedVideo) switch
+                {
+                    (true, true) => "Transcript exported and video downloaded.",
+                    (true, false) => "Transcript successfully exported.",
+                    (false, true) => "Video successfully downloaded.",
+                    _ => "Workflow completed."
+                };
 
                 HasOutput = true;
 
                 StatusMessage = "Completed successfully.";
 
-                AppendLog("TRANSCRIPT EXPORT COMPLETED.");
+                AppendLog(
+                    ExportCleanedTranscript
+                        ? "TRANSCRIPT EXPORT COMPLETED."
+                        : "VIDEO DOWNLOAD COMPLETED."
+                );
             }
         }
         catch (OperationCanceledException)
@@ -822,6 +885,17 @@ public partial class MainWindowViewModel : ObservableObject
             var provider =
                 SelectedProviderOption?.Value
                 ?? AiProvider.Gemini;
+            var previousSettings = await _settingsService.LoadAsync();
+
+            if (!string.IsNullOrWhiteSpace(ApiKey))
+            {
+                ApiKey = ApiKey.Trim();
+                await _secretStore.SaveAsync(
+                    provider.ToString(),
+                    ApiKey
+                );
+                SaveKeysLocally = true;
+            }
 
             var settings = new AppSettings
             {
@@ -829,15 +903,19 @@ public partial class MainWindowViewModel : ObservableObject
 
                 GeminiModel = provider == AiProvider.Gemini
                     ? ModelName
-                    : "gemini-2.5-flash",
+                    : previousSettings.GeminiModel,
+
+                OpenRouterModel = provider == AiProvider.OpenRouter
+                    ? ModelName
+                    : previousSettings.OpenRouterModel,
 
                 OpenAiModel = provider == AiProvider.OpenAI
                     ? ModelName
-                    : "gpt-4o",
+                    : previousSettings.OpenAiModel,
 
                 CustomModel = provider == AiProvider.CustomOpenAICompatible
                     ? ModelName
-                    : "llama3",
+                    : previousSettings.CustomModel,
 
                 CustomBaseUrl = CustomBaseUrl,
 
@@ -871,15 +949,6 @@ public partial class MainWindowViewModel : ObservableObject
 
             await _settingsService.SaveAsync(settings);
 
-            if (SaveKeysLocally &&
-                !string.IsNullOrWhiteSpace(ApiKey))
-            {
-                await _secretStore.SaveAsync(
-                    provider.ToString(),
-                    ApiKey
-                );
-            }
-
             StatusMessage = "Settings saved.";
 
             AppendLog("Settings saved successfully.");
@@ -896,19 +965,26 @@ public partial class MainWindowViewModel : ObservableObject
     // PROVIDER KEY LOADING
     // ---------------------------------------------------------
 
-    private async Task LoadSavedKeyAsync()
+    private async Task LoadSavedKeyAsync(
+        AiProviderOption? providerOption = null)
     {
-        if (!SaveKeysLocally ||
-            SelectedProviderOption is null)
+        var provider = providerOption ?? SelectedProviderOption;
+        if (!SaveKeysLocally || provider is null)
         {
             return;
         }
 
         try
         {
-            ApiKey = await _secretStore.GetAsync(
-                SelectedProviderOption.Value.ToString()
-            ) ?? string.Empty;
+            var savedKey = await _secretStore.GetAsync(
+                provider.Value.ToString()
+            );
+
+            if (SelectedProviderOption?.Value == provider.Value &&
+                string.IsNullOrWhiteSpace(ApiKey))
+            {
+                ApiKey = savedKey ?? string.Empty;
+            }
         }
         catch (Exception exception)
         {
@@ -924,11 +1000,22 @@ public partial class MainWindowViewModel : ObservableObject
         if (value is null)
             return;
 
+        SelectedModel = null;
+        AvailableModels.Clear();
+        ModelCatalogStatus = string.Empty;
+
+        IsCatalogProvider =
+            value.Value is AiProvider.Gemini or AiProvider.OpenRouter;
+        IsCustomProvider =
+            value.Value == AiProvider.CustomOpenAICompatible;
+
         ModelName = value.Value switch
         {
             AiProvider.Gemini => "gemini-2.5-flash",
 
             AiProvider.OpenAI => "gpt-4o",
+
+            AiProvider.OpenRouter => "google/gemini-2.5-flash",
 
             _ => "llama3"
         };
@@ -936,7 +1023,7 @@ public partial class MainWindowViewModel : ObservableObject
         ApiKey = string.Empty;
 
         if (SaveKeysLocally)
-            _ = LoadSavedKeyAsync();
+            _ = LoadSavedKeyAsync(value);
     }
 
     // ---------------------------------------------------------
@@ -977,40 +1064,68 @@ public partial class MainWindowViewModel : ObservableObject
         );
     }
 
-    [RelayCommand]
-    private async Task LoadGeminiModelsAsync()
+    partial void OnSelectedModelChanged(AiModelInfo? value)
     {
-        if (string.IsNullOrWhiteSpace(ApiKey))
+        if (value is not null)
+            ModelName = value.ModelId;
+    }
+
+    [RelayCommand]
+    private async Task LoadModelsAsync()
+    {
+        var provider = SelectedProviderOption?.Value;
+        if (provider is not (AiProvider.Gemini or AiProvider.OpenRouter))
         {
-            StatusMessage = "Please enter your Gemini API key first.";
+            ModelCatalogStatus =
+                "Select Gemini or OpenRouter to load its model list.";
+            StatusMessage = ModelCatalogStatus;
+            return;
+        }
+
+        if (provider == AiProvider.Gemini &&
+            string.IsNullOrWhiteSpace(ApiKey))
+        {
+            ModelCatalogStatus = "Please enter your Gemini API key first.";
+            StatusMessage = ModelCatalogStatus;
             return;
         }
 
         try
         {
-            IsLoadingGeminiModels = true;
-            StatusMessage = "Loading available Gemini models...";
+            IsLoadingModels = true;
+            ModelCatalogStatus = $"Loading available {provider} models...";
+            StatusMessage = ModelCatalogStatus;
 
-            var models = await _geminiCatalog.GetModelsAsync(ApiKey);
+            var models = provider == AiProvider.Gemini
+                ? await _geminiCatalog.GetModelsAsync(ApiKey)
+                : await _openRouterCatalog.GetModelsAsync();
 
-            GeminiModels.Clear();
-
+            AvailableModels.Clear();
             foreach (var model in models)
-                GeminiModels.Add(model);
+                AvailableModels.Add(model);
 
-            SelectedGeminiModel = GeminiModels.FirstOrDefault();
+            SelectedModel =
+                AvailableModels.FirstOrDefault(model =>
+                    model.ModelId.Equals(
+                        ModelName,
+                        StringComparison.OrdinalIgnoreCase))
+                ?? AvailableModels.FirstOrDefault();
 
-            StatusMessage = models.Count > 0
-                ? $"Successfully loaded {models.Count} Gemini models."
-                : "No compatible Gemini models were found.";
+            ModelCatalogStatus = models.Count > 0
+                ? $"Successfully loaded {models.Count} {provider} models."
+                : $"No compatible {provider} models were found.";
+            StatusMessage = ModelCatalogStatus;
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Unable to load Gemini models: {ex.Message}";
+            ModelCatalogStatus =
+                $"Unable to load {provider} models: {ex.Message}";
+            StatusMessage = ModelCatalogStatus;
+            AppendLog(ModelCatalogStatus);
         }
         finally
         {
-            IsLoadingGeminiModels = false;
+            IsLoadingModels = false;
         }
     }
 }

@@ -13,14 +13,14 @@ public sealed class GeminiModelCatalogService
         _httpClient = httpClient ?? new HttpClient();
     }
 
-    public async Task<IReadOnlyList<GeminiModelInfo>> GetModelsAsync(
+    public async Task<IReadOnlyList<AiModelInfo>> GetModelsAsync(
         string apiKey,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new ArgumentException("Gemini API key is required.");
 
-        var models = new List<GeminiModelInfo>();
+        var models = new List<AiModelInfo>();
         string? pageToken = null;
 
         do
@@ -90,7 +90,7 @@ public sealed class GeminiModelCatalogService
                         ? display.GetString() ?? modelId
                         : modelId;
 
-                    models.Add(new GeminiModelInfo
+                    models.Add(new AiModelInfo
                     {
                         ModelId = modelId,
                         DisplayName = displayName,

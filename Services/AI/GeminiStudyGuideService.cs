@@ -28,9 +28,54 @@ public sealed class GeminiStudyGuideService : IAiStudyGuideGenerator
     {
         Validate(transcript, options);
 
+        var singlePassPrompt =
+            StudyGuidePrompts.CreateSinglePassPrompt(transcript);
+
+        var singlePassBudget = AiTokenBudget.Create(
+            options,
+            StudyGuidePrompts.SystemPrompt,
+            singlePassPrompt
+        );
+
+        if (singlePassBudget.Fits)
+        {
+            progress?.Report(
+                "Gemini: Generating the guide directly from the transcript..."
+            );
+
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var guide = await GenerateContentAsync(
+                singlePassPrompt,
+                options,
+                singlePassBudget.MaximumOutputTokens,
+                cancellationToken
+            );
+
+            progress?.Report(
+                $"Gemini: Single-pass generation completed in "
+                + $"{stopwatch.Elapsed.TotalSeconds:F0} seconds."
+            );
+
+            return guide;
+        }
+
+        var sectionPromptTemplate = StudyGuidePrompts.CreateSectionPrompt(
+            transcript,
+            string.Empty,
+            1,
+            1
+        );
+
+        var chunkPlan = AiTokenBudget.CreateChunkPlan(
+            options,
+            StudyGuidePrompts.SystemPrompt,
+            sectionPromptTemplate
+        );
+
         var chunks = TranscriptChunker.Split(
             transcript.CleanText,
-            options.MaximumChunkCharacters
+            chunkPlan.MaximumChunkCharacters,
+            chunkPlan.MaximumChunkTokens
         );
 
         var notes = new List<string>();
@@ -43,32 +88,40 @@ public sealed class GeminiStudyGuideService : IAiStudyGuideGenerator
                 $"Gemini: Analyzing transcript {i + 1}/{chunks.Count}..."
             );
 
-            var prompt = $"""
-            Analyze this transcript section.
+            var prompt = StudyGuidePrompts.CreateSectionPrompt(
+                transcript,
+                chunks[i],
+                i + 1,
+                chunks.Count
+            );
 
-            Video title: {transcript.VideoTitle}
+            var budget = AiTokenBudget.Create(
+                options,
+                StudyGuidePrompts.SystemPrompt,
+                prompt
+            );
 
-            Transcript section: {i + 1} of {chunks.Count}
+            if (!budget.Fits)
+            {
+                throw new InvalidOperationException(
+                    $"The selected Gemini model cannot fit transcript section "
+                    + $"{i + 1} within its context window."
+                );
+            }
 
-            Preserve all important concepts, explanations,
-            code examples, and timestamps.
-
-            Produce detailed structured educational notes.
-
-            Do not create a final study guide yet.
-
-            TRANSCRIPT:
-
-            {chunks[i]}
-            """;
-
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             var response = await GenerateContentAsync(
                 prompt,
                 options,
+                budget.MaximumOutputTokens,
                 cancellationToken
             );
 
             notes.Add(response);
+            progress?.Report(
+                $"Gemini: Section {i + 1}/{chunks.Count} completed in "
+                + $"{stopwatch.Elapsed.TotalSeconds:F0} seconds."
+            );
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -77,52 +130,37 @@ public sealed class GeminiStudyGuideService : IAiStudyGuideGenerator
             "Gemini: Synthesizing the complete study guide..."
         );
 
-        var synthesisPrompt = $"""
-        Create the final comprehensive study guide.
+        var synthesisPrompt = StudyGuidePrompts.CreateSynthesisPrompt(
+            transcript,
+            notes
+        );
 
-        VIDEO TITLE:
-        {transcript.VideoTitle}
+        var synthesisBudget = AiTokenBudget.Create(
+            options,
+            StudyGuidePrompts.SystemPrompt,
+            synthesisPrompt
+        );
 
-        ORIGINAL LANGUAGE:
-        {transcript.LanguageName}
+        if (!synthesisBudget.Fits)
+        {
+            throw new InvalidOperationException(
+                "The selected Gemini model cannot fit the combined section "
+                + "notes within its context window. Choose a model with a "
+                + "larger context window."
+            );
+        }
 
-        TOTAL DURATION:
-        {transcript.Duration}
-
-        You previously received {chunks.Count} transcript sections.
-
-        Below are the educational notes extracted from all sections.
-
-        Your task is to synthesize them into ONE coherent,
-        detailed, logically ordered study guide.
-
-        Remove unnecessary repetition while preserving
-        all important information.
-
-        Include a complete table of contents, explanations,
-        examples, analogies, code, Mermaid diagrams,
-        knowledge checks, answers, and glossary.
-
-        IMPORTANT:
-
-        Preserve original timestamps.
-        Never invent capture-frame timestamps.
-        Add capture placeholders only when supported
-        by the supplied timestamps.
-
-        STUDY GUIDE NOTES:
-
-        {string.Join("\n\n====================\n\n", notes)}
-        """;
-
+        var synthesisStopwatch = System.Diagnostics.Stopwatch.StartNew();
         var finalGuide = await GenerateContentAsync(
             synthesisPrompt,
             options,
+            synthesisBudget.MaximumOutputTokens,
             cancellationToken
         );
 
         progress?.Report(
-            "Gemini: Study guide generated successfully."
+            $"Gemini: Synthesis completed in "
+            + $"{synthesisStopwatch.Elapsed.TotalSeconds:F0} seconds."
         );
 
         return finalGuide;
@@ -131,13 +169,13 @@ public sealed class GeminiStudyGuideService : IAiStudyGuideGenerator
     private async Task<string> GenerateContentAsync(
         string prompt,
         AiRequestOptions options,
+        int maximumOutputTokens,
         CancellationToken cancellationToken)
     {
         var model = Uri.EscapeDataString(options.Model);
 
         var url =
-            $"{ApiBaseUrl}{model}:generateContent"
-            + $"?key={Uri.EscapeDataString(options.ApiKey)}";
+            $"{ApiBaseUrl}{model}:generateContent";
 
         var payload = new
         {
@@ -169,7 +207,7 @@ public sealed class GeminiStudyGuideService : IAiStudyGuideGenerator
             {
                 temperature = options.Temperature,
 
-                maxOutputTokens = options.MaximumOutputTokens,
+                maxOutputTokens = maximumOutputTokens,
 
                 responseMimeType = "text/plain"
             }
@@ -182,6 +220,7 @@ public sealed class GeminiStudyGuideService : IAiStudyGuideGenerator
         {
             Content = JsonContent.Create(payload)
         };
+        request.Headers.Add("x-goog-api-key", options.ApiKey);
 
         using var response = await SendWithRetryAsync(
             request,
@@ -242,6 +281,9 @@ public sealed class GeminiStudyGuideService : IAiStudyGuideGenerator
                         "application/json"
                     )
             };
+
+            foreach (var header in originalRequest.Headers)
+                request.Headers.TryAddWithoutValidation(header.Key, header.Value);
 
             try
             {

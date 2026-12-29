@@ -14,5 +14,11 @@ public sealed class AiRequestOptions
 
     public int MaximumOutputTokens { get; set; } = 12000;
 
+    public int InputTokenLimit { get; set; }
+
+    public int OutputTokenLimit { get; set; }
+
+    public int TokenSafetyMargin { get; set; } = 512;
+
     public double Temperature { get; set; } = 0.3;
 }
