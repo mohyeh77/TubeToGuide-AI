@@ -42,7 +42,7 @@ public sealed class TranscriptService
     }
 
     // ---------------------------------------------------------
-    // VIDEO VALIDATION
+    // التحقق من رابط الفيديو
     // ---------------------------------------------------------
 
     public bool IsValidYouTubeUrl(string? url)
@@ -68,7 +68,7 @@ public sealed class TranscriptService
     }
 
     // ---------------------------------------------------------
-    // VIDEO INFORMATION
+    // بيانات الفيديو
     // ---------------------------------------------------------
 
     public async Task<VideoInfo> GetVideoInfoAsync(
@@ -129,7 +129,7 @@ public sealed class TranscriptService
     }
 
     // ---------------------------------------------------------
-    // CAPTION TRACK SELECTION
+    // اختيار لغة الترجمة
     // ---------------------------------------------------------
 
     public CaptionLanguage? SelectPreferredLanguage(
@@ -175,7 +175,7 @@ public sealed class TranscriptService
     }
 
     // ---------------------------------------------------------
-    // DOWNLOAD AND CLEAN TRANSCRIPT
+    // تنزيل النص وتنظيفه
     // ---------------------------------------------------------
 
     public async Task<TranscriptResult> GetTranscriptAsync(
@@ -283,7 +283,7 @@ public sealed class TranscriptService
     }
 
     // ---------------------------------------------------------
-    // CAPTION CLEANING
+    // تنظيف الترجمة
     // ---------------------------------------------------------
 
     private static string CleanCaption(string text)
@@ -311,7 +311,7 @@ public sealed class TranscriptService
     }
 
     // ---------------------------------------------------------
-    // DUPLICATE REMOVAL
+    // إزالة النص المكرر
     // ---------------------------------------------------------
 
     private static List<CaptionSegment> RemoveDuplicates(
@@ -356,14 +356,14 @@ public sealed class TranscriptService
     {
         return Regex.Replace(
             text.ToLowerInvariant(),
-            // How many Years of Experience To Remove All Non-Alphanumeric Characters from a String in C#? without using Regex
+            // نحذف كل الرموز غير الحروف والأرقام قبل المقارنة.
             @"[^\p{L}\p{N}]", 
             string.Empty
         );
     }
 
     // ---------------------------------------------------------
-    // READABLE TRANSCRIPT GENERATION
+    // إنشاء نص واضح وسهل القراءة
     // ---------------------------------------------------------
 
     private static string BuildReadableTranscript(
@@ -383,7 +383,7 @@ public sealed class TranscriptService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Insert periodic timestamp markers.
+            // نضع علامة وقت كل فترة محددة.
             if (segment.Start >= nextTimestamp)
             {
                 FlushParagraph();
@@ -402,7 +402,7 @@ public sealed class TranscriptService
                     );
             }
 
-            // Large gaps generally indicate a new topic or pause.
+            // الفراغ الكبير غالبًا يعني موضوع جديد أو وقف.
             if (previousEnd.HasValue &&
                 segment.Start - previousEnd.Value >
                 TimeSpan.FromSeconds(2.5))
@@ -438,7 +438,7 @@ public sealed class TranscriptService
     }
 
     // ---------------------------------------------------------
-    // TRANSCRIPT EXPORT
+    // تصدير النص
     // ---------------------------------------------------------
 
     public async Task<string> ExportTranscriptAsync(
