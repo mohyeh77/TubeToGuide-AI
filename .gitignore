@@ -13,3 +13,5 @@ bin/
 obj/
 .vs/
 assets/
+!docs/assets/
+!docs/assets/project-architecture.svg
