@@ -4,12 +4,14 @@ using System.Text.RegularExpressions;
 using YoutubeExplode;
 using YoutubeExplode.Common;
 using YouTubeStudyGuide.Models;
+using YouTubeStudyGuide.SmartTranscript;
 
 namespace YouTubeStudyGuide.Services;
 
 public sealed class TranscriptService
 {
     private readonly YoutubeClient _youtube;
+    private readonly SmartTranscriptProcessor _smartTranscriptProcessor;
 
     private static readonly Regex HtmlTagsRegex = new(
         @"<[^>]+>",
@@ -36,6 +38,7 @@ public sealed class TranscriptService
     public TranscriptService()
     {
         _youtube = new YoutubeClient();
+        _smartTranscriptProcessor = new SmartTranscriptProcessor();
     }
 
     // ---------------------------------------------------------
@@ -245,9 +248,17 @@ public sealed class TranscriptService
             );
         }
 
-        var cleanedText = BuildReadableTranscript(
-            cleanedSegments,
-            timestampIntervalSeconds,
+        var smartOutput = _smartTranscriptProcessor.Process(
+            cleanedSegments.Select(segment => new SmartCaptionSegment
+            {
+                Start = segment.Start,
+                Duration = segment.Duration,
+                Text = segment.Text
+            }).ToList(),
+            new SmartTranscriptOptions
+            {
+                TimestampIntervalSeconds = timestampIntervalSeconds
+            },
             cancellationToken
         );
 
@@ -263,7 +274,7 @@ public sealed class TranscriptService
 
             Segments = cleanedSegments,
 
-            CleanText = cleanedText,
+            CleanText = smartOutput.Text,
 
             Duration = videoInfo.Duration,
 

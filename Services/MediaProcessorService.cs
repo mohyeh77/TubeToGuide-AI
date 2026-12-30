@@ -47,7 +47,8 @@ public sealed class MediaProcessorService
         IProgress<string>? progress = null,
         bool keepDownloadedVideo = false,
         CancellationToken cancellationToken = default,
-        bool captureFrames = true)
+        bool captureFrames = true,
+        IProgress<double>? downloadProgress = null)
     {
         if (string.IsNullOrWhiteSpace(markdown) && !keepDownloadedVideo)
             throw new ArgumentException(
@@ -173,7 +174,7 @@ public sealed class MediaProcessorService
                 new ConversionRequestBuilder(temporaryVideoPath)
                     .SetPreset(ConversionPreset.UltraFast)
                     .Build(),
-                null,
+                downloadProgress,
                 cancellationToken
             );
 

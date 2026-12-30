@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="YouTubeStudyGuide.csproj" />
+  <Project Path="SmartTranscriptProcessor/SmartTranscriptProcessor.csproj" />
 </Solution>
