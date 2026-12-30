@@ -199,6 +199,12 @@ public partial class MainWindowViewModel : ObservableObject
     private double progressValue;
 
     [ObservableProperty]
+    private double downloadProgressValue;
+
+    [ObservableProperty]
+    private bool isDownloadInProgress;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(FetchInfoCommand))]
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
     private string statusMessage = "Ready.";
@@ -497,6 +503,15 @@ public partial class MainWindowViewModel : ObservableObject
                 }
             );
 
+            var downloadProgress = new Progress<double>(
+                value =>
+                {
+                    DownloadProgressValue =
+                        value <= 1 ? value * 100 : value;
+                    IsDownloadInProgress = true;
+                }
+            );
+
             Directory.CreateDirectory(OutputDirectory);
 
             if (ExportCleanedTranscript || GenerateStudyGuide)
@@ -676,7 +691,8 @@ public partial class MainWindowViewModel : ObservableObject
                         progress,
                         keepDownloadedVideo: KeepDownloadedVideo,
                         cancellationToken,
-                        captureFrames: CaptureScreenshots
+                        captureFrames: CaptureScreenshots,
+                        downloadProgress
                     );
                 }
 
@@ -740,7 +756,8 @@ public partial class MainWindowViewModel : ObservableObject
                         MaximumFrames,
                         keepDownloadedVideo: true,
                         cancellationToken: cancellationToken,
-                        captureFrames: false
+                        captureFrames: false,
+                        downloadProgress: downloadProgress
                     );
                 }
 
@@ -782,6 +799,7 @@ public partial class MainWindowViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+            IsDownloadInProgress = false;
 
             _cancellationTokenSource?.Dispose();
 
@@ -802,6 +820,37 @@ public partial class MainWindowViewModel : ObservableObject
         StatusMessage = "Cancelling...";
 
         _cancellationTokenSource.Cancel();
+    }
+
+    [RelayCommand]
+    private async Task BrowseOutputDirectoryAsync()
+    {
+        var lifetime = Application.Current?
+            .ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        var window = lifetime?.MainWindow;
+        var topLevel = window is null
+            ? null
+            : TopLevel.GetTopLevel(window);
+        var storageProvider = topLevel?.StorageProvider;
+        if (storageProvider is null)
+        {
+            StatusMessage = "Folder picker is unavailable.";
+            return;
+        }
+
+        var folders = await storageProvider.OpenFolderPickerAsync(
+            new Avalonia.Platform.Storage.FolderPickerOpenOptions
+            {
+                Title = "Select output directory",
+                AllowMultiple = false
+            });
+
+        var selected = folders.FirstOrDefault();
+        if (selected is null)
+            return;
+
+        OutputDirectory = selected.Path.LocalPath;
+        StatusMessage = "Output directory selected.";
     }
 
     // ---------------------------------------------------------

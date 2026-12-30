@@ -336,9 +336,20 @@
 
                         <TextBlock Text="Output Directory"/>
 
-                        <TextBox
-                            Text="{Binding OutputDirectory, Mode=TwoWay}"
-                            Watermark="Output folder..."/>
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+
+                            <TextBox
+                                Text="{Binding OutputDirectory, Mode=TwoWay}"
+                                Watermark="Output folder..."/>
+
+                            <Button
+                                Grid.Column="1"
+                                Content="Browse..."
+                                Command="{Binding BrowseOutputDirectoryCommand}"
+                                Padding="18,8"/>
+
+                        </Grid>
 
                     </StackPanel>
 
@@ -429,6 +440,23 @@
                             </ScrollViewer>
 
                         </Border>
+
+                        <StackPanel
+                            Spacing="6"
+                            IsVisible="{Binding IsDownloadInProgress}">
+
+                            <TextBlock
+                                Text="Highest-quality video download"
+                                FontWeight="Bold"/>
+
+                            <ProgressBar
+                                Minimum="0"
+                                Maximum="100"
+                                Foreground="#AD9900"
+                                Value="{Binding DownloadProgressValue}"
+                                Height="12"/>
+
+                        </StackPanel>
 
                     </StackPanel>
 

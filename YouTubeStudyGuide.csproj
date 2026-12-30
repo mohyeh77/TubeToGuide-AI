@@ -23,6 +23,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="SmartTranscriptProcessor/**/*.cs" />
+    <Compile Remove="**/obj/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
 
     <!-- Avalonia -->
 
@@ -56,6 +61,10 @@
 
     <PackageReference Include="YoutubeExplode.Converter" Version="6.6.3" />
 
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="SmartTranscriptProcessor\SmartTranscriptProcessor.csproj" />
   </ItemGroup>
 
 </Project>
