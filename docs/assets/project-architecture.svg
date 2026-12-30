@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16a34a"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#020617" flood-opacity=".45"/>
+    </filter>
+    <style>
+      .title{font:700 34px Arial,sans-serif;fill:#fff}
+      .sub{font:400 17px Arial,sans-serif;fill:#bfdbfe}
+      .box{font:700 21px Arial,sans-serif;fill:#fff}
+      .small{font:400 15px Arial,sans-serif;fill:#dbeafe}
+      .arrow{fill:none;stroke:#7dd3fc;stroke-width:4;stroke-linecap:round}
+      .dot{fill:#22d3ee}
+    </style>
+  </defs>
+
+  <rect width="1200" height="680" rx="30" fill="url(#bg)"/>
+  <text x="60" y="72" class="title">TubeToGuide AI — Project Flow</text>
+  <text x="60" y="105" class="sub">YouTube captions → smart local processing → AI study guide → frames and HTML</text>
+
+  <g filter="url(#shadow)">
+    <rect x="55" y="165" width="210" height="145" rx="22" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>
+    <circle cx="95" cy="205" r="18" fill="#ef4444"/>
+    <path d="M89 197l18 8-18 8z" fill="#fff"/>
+    <text x="78" y="250" class="box">YouTube</text>
+    <text x="78" y="278" class="small">Video + captions</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="335" y="165" width="230" height="145" rx="22" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>
+    <circle cx="375" cy="205" r="18" fill="url(#blue)"/>
+    <text x="365" y="212" font-family="Arial" font-size="20" font-weight="700" fill="#fff">T</text>
+    <text x="358" y="250" class="box">TranscriptService</text>
+    <text x="358" y="278" class="small">Clean + remove duplicates</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="635" y="165" width="245" height="145" rx="22" fill="#1e293b" stroke="#22d3ee" stroke-width="2"/>
+    <circle cx="675" cy="205" r="18" fill="url(#green)"/>
+    <text x="665" y="212" font-family="Arial" font-size="20" font-weight="700" fill="#fff">S</text>
+    <text x="658" y="250" class="box">Smart Processor</text>
+    <text x="658" y="278" class="small">Paragraphs + timestamps</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="950" y="165" width="195" height="145" rx="22" fill="#1e293b" stroke="#a78bfa" stroke-width="2"/>
+    <circle cx="990" cy="205" r="18" fill="#8b5cf6"/>
+    <text x="980" y="212" font-family="Arial" font-size="20" font-weight="700" fill="#fff">AI</text>
+    <text x="973" y="250" class="box">AI Provider</text>
+    <text x="973" y="278" class="small">Gemini / OpenAI / ...</text>
+  </g>
+
+  <path d="M265 238H335" class="arrow"/>
+  <path d="M565 238H635" class="arrow"/>
+  <path d="M880 238H950" class="arrow"/>
+  <circle cx="300" cy="238" r="5" class="dot"/>
+  <circle cx="600" cy="238" r="5" class="dot"/>
+  <circle cx="915" cy="238" r="5" class="dot"/>
+
+  <g filter="url(#shadow)">
+    <rect x="230" y="405" width="265" height="150" rx="22" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
+    <text x="255" y="448" class="box">Captured Frames</text>
+    <text x="255" y="478" class="small">Timestamp placeholders</text>
+    <text x="255" y="506" class="small">Highest-quality video stream</text>
+    <text x="255" y="534" class="small">FFmpeg / FFprobe extraction</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="575" y="405" width="265" height="150" rx="22" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
+    <text x="600" y="448" class="box">Study Guide</text>
+    <text x="600" y="478" class="small">Markdown + HTML export</text>
+    <text x="600" y="506" class="small">TOC, examples, diagrams</text>
+    <text x="600" y="534" class="small">Knowledge checks + glossary</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="920" y="405" width="225" height="150" rx="22" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>
+    <text x="945" y="448" class="box">Output</text>
+    <text x="945" y="478" class="small">Chosen folder</text>
+    <text x="945" y="506" class="small">Browse button</text>
+    <text x="945" y="534" class="small">Download progress</text>
+  </g>
+
+  <path d="M1047 310V365H362V405" class="arrow"/>
+  <path d="M1047 365H707V405" class="arrow"/>
+  <path d="M1047 365H1032V405" class="arrow"/>
+  <circle cx="1047" cy="365" r="5" class="dot"/>
+
+  <text x="60" y="625" class="sub">Source: created for this repository from the current project architecture.</text>
+  <text x="60" y="655" class="sub">SVG source file: docs/assets/project-architecture.svg</text>
+</svg>
