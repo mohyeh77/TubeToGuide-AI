@@ -4,6 +4,7 @@
 
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using Markdig;
 using YouTubeStudyGuide.Models;
@@ -12,12 +13,33 @@ namespace YouTubeStudyGuide.Services;
 
 public sealed class ExportService
 {
+    private static readonly Regex NumericHeadingPrefixRegex = new(
+        @"^(?<hash>#{1,6}\s+)(?:\d{1,3}[tT]?)(?:[._-]\d+)*(?:[.)])?(?=\s|$)[\s.:_-]+",
+        RegexOptions.Compiled | RegexOptions.Multiline
+    );
+
+    private static readonly Regex NumericLinkTextPrefixRegex = new(
+        @"^(?:\d{1,3}[tT]?)(?:[._-]\d+)*(?:[.)])?(?=\s|$)[\s.:_-]+",
+        RegexOptions.Compiled
+    );
+
+    private static readonly Regex FragmentLinkRegex = new(
+        @"\[([^\]]+)\]\(#([^)]+)\)",
+        RegexOptions.Compiled
+    );
+
+    private static readonly Regex NumericFragmentPrefixRegex = new(
+        @"^(?:\d{1,3}[tT]?)(?:[-_.]\d+)*(?:[-_.])?",
+        RegexOptions.Compiled
+    );
+
     private readonly MarkdownPipeline _markdownPipeline;
 
     public ExportService()
     {
         _markdownPipeline = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
+            .UseAutoIdentifiers()
             .DisableHtml()
             .Build();
     }
@@ -70,9 +92,11 @@ public sealed class ExportService
         // MARKDOWN
         // -----------------------------------------------------
 
+        var normalizedMarkdown = NormalizeStudyGuideMarkdown(markdown);
+
         await WriteAtomicallyAsync(
             markdownPath,
-            markdown,
+            normalizedMarkdown,
             cancellationToken
         );
 
@@ -84,7 +108,7 @@ public sealed class ExportService
 
         var html = GenerateHtml(
             video,
-            markdown
+            normalizedMarkdown
         );
 
         await WriteAtomicallyAsync(
@@ -293,15 +317,35 @@ public sealed class ExportService
                 h2 {
                     font-size: 1.55rem;
 
-                    border-bottom: 1px solid var(--border);
+                    margin-top: 2.2em;
 
-                    padding-bottom: 8px;
+                    padding: 13px 18px;
+
+                    border: 0;
+
+                    border-inline-start:
+                        5px solid var(--primary);
+
+                    border-radius:
+                        0 10px 10px 0;
+
+                    background:
+                        linear-gradient(
+                            90deg,
+                            #dbeafe,
+                            #f8fafc
+                        );
                 }
 
                 h3 {
                     font-size: 1.2rem;
 
                     color: var(--primary-dark);
+
+                    padding-inline-start: 13px;
+
+                    border-inline-start:
+                        3px solid #60a5fa;
                 }
 
                 p, li, blockquote, td, th {
@@ -682,6 +726,33 @@ public sealed class ExportService
 
         </html>
         """;
+    }
+
+    private static string NormalizeStudyGuideMarkdown(string markdown)
+    {
+        var normalized = NumericHeadingPrefixRegex.Replace(
+            markdown,
+            "${hash}"
+        );
+
+        return FragmentLinkRegex.Replace(
+            normalized,
+            match =>
+            {
+                var linkText = NumericLinkTextPrefixRegex.Replace(
+                    match.Groups[1].Value,
+                    string.Empty
+                );
+
+                var fragment = NumericFragmentPrefixRegex.Replace(
+                    match.Groups[2].Value,
+                    string.Empty,
+                    1
+                );
+
+                return $"[{linkText}](#{fragment})";
+            }
+        );
     }
 
     // ---------------------------------------------------------

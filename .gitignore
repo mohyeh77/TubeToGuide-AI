@@ -7,6 +7,15 @@ secrets.json
 *.mp4
 *.tmp
 *.xcsx
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.env
+*.env
+*.key
+*.pem
 
 # Ignore entire folders (always add a trailing slash)
 bin/
