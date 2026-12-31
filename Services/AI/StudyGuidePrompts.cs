@@ -161,34 +161,40 @@ Use this hierarchy:
 
 ## Table of Contents
 
-## 1. Introduction
+## Introduction
 
-## 2. Learning Objectives
+## Learning Objectives
 
-## 3. Prerequisites
+## Prerequisites
 
-## 4. Detailed Lessons
+## Detailed Lessons
 
-## 5. Technical Concepts
+## Technical Concepts
 
-## 6. Practical Examples
+## Practical Examples
 
-## 7. Real-World Analogies
+## Real-World Analogies
 
-## 8. Architecture and Workflows
+## Architecture and Workflows
 
-## 9. Common Mistakes
+## Common Mistakes
 
-## 10. Best Practices
+## Best Practices
 
-## 11. Knowledge Check
+## Knowledge Check
 
-## 12. Final Summary
+## Final Summary
 
-## 13. Glossary
+## Glossary
 
 Adapt sections to the actual subject.
 Do not invent irrelevant sections.
+
+Use clean, modern, stylish, descriptive titles.
+Start every title directly with a word.
+Never use numeric prefixes such as 01, 02, 02t,
+1., 2., 2.1, or (1) in titles or table-of-contents text.
+Do not use numbering systems in section titles.
 
 ============================================================
 3. DEEP CONCEPT EXPLANATION
@@ -337,6 +343,11 @@ For Arabic explanations:
 
 Generate a useful Markdown table of contents
 with links to the document sections.
+
+Use exact section titles as link text.
+Use Markdown fragment links such as
+[Introduction](#introduction).
+Do not add numbering to link text or fragment targets.
 
 ============================================================
 10. KNOWLEDGE CHECK
