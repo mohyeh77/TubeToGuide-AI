@@ -76,7 +76,7 @@
                     <StackPanel Spacing="14">
 
                         <TextBlock
-                            Text="01. YouTube Video"
+                            Text="YouTube Video.."
                             FontSize="19"
                             FontWeight="Bold"/>
 
@@ -171,7 +171,7 @@
                     <StackPanel Spacing="12">
 
                         <TextBlock
-                            Text="02. AI Provider Configuration"
+                            Text="AI Provider Configuration..."
                             FontSize="19"
                             FontWeight="Bold"/>
 
@@ -285,7 +285,7 @@
                     <StackPanel Spacing="14">
 
                         <TextBlock
-                            Text="03. Workflow Options"
+                            Text="Workflow Options..."
                             FontSize="19"
                             FontWeight="Bold"/>
 
@@ -367,7 +367,7 @@
                     <StackPanel Spacing="14">
 
                         <TextBlock
-                            Text="04. Execution"
+                            Text="Execution..."
                             FontSize="19"
                             FontWeight="Bold"/>
 
@@ -475,7 +475,7 @@
                     <StackPanel Spacing="14">
 
                         <TextBlock
-                            Text="05. Completed"
+                            Text="Completed..."
                             FontSize="19"
                             FontWeight="Bold"/>
 
