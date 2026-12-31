@@ -1,3 +1,4 @@
+// نعمل قالب للاعدادات علشان نقدر نسستم الدنيا فيها
 using System.Text.Json;
 using YouTubeStudyGuide.Models;
 

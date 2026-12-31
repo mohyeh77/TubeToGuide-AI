@@ -1,3 +1,6 @@
+// احتمال يكون طريقة افضل من كدهـ 
+// مطلوب التعمق في مكتبة FFMpegCore علشان نقدر نعمل استخراج للفريمات من الفيديوهات
+
 using System.Globalization;
 using System.Text.RegularExpressions;
 using YoutubeExplode.Videos.Streams;
